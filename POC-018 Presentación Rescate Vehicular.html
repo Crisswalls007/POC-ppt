@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POC-018 · Rescate Vehicular — Presentación · CBC Comandancia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --red:#D11C21; --red-700:#B0171C; --red-900:#8E1216;
+    --blue:#1F3D80; --blue-900:#0E1F46; --blue-700:#163068; --blue-300:#6F84B8; --blue-100:#CDD3E6;
+    --cream:#F3EBE0; --cream-200:#FAF5EE; --cream-700:#D8CDBD;
+    --ink:#14213D; --ink-soft:#2B4B96;
+    --hair:#E4DCCF;
+    --font:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:#0a0c12; font-family:var(--font); color:var(--ink);
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    overflow:hidden;
+  }
+
+  /* ---------- STAGE / SCALING ---------- */
+  #stage{position:fixed; inset:0; display:grid; place-items:center; overflow:hidden;}
+  #canvas{
+    position:relative; width:1280px; height:720px; transform-origin:center center;
+    background:var(--cream); overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.5);
+  }
+  .slide{
+    position:absolute; inset:0; padding:0; visibility:hidden; opacity:0;
+    background:var(--cream);
+  }
+  .slide.active{visibility:visible; opacity:1;}
+  .slide.morphing{visibility:visible; opacity:1;}
+
+  /* ---------- SHARED CHROME ---------- */
+  .topbar{
+    position:absolute; top:0; left:0; right:0; height:62px;
+    display:flex; align-items:center; gap:18px; padding:0 56px;
+    border-bottom:1px solid var(--hair);
+  }
+  .topbar .stripe{position:absolute; top:0; left:0; right:0; height:5px;
+    background:linear-gradient(var(--red),var(--red)) top/100% 2.5px no-repeat,
+               linear-gradient(var(--blue),var(--blue)) bottom/100% 2.5px no-repeat;}
+  .topbar .code{font-family:var(--mono); font-weight:700; font-size:13px; color:var(--red); letter-spacing:.04em;}
+  .topbar .div{width:1px; height:20px; background:var(--hair);}
+  .topbar .doc{font-size:12px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.16em;}
+  .topbar .branch{margin-left:auto; font-family:var(--mono); font-size:11px; color:#8c8578; letter-spacing:.04em;}
+
+  .body{position:absolute; top:62px; left:0; right:0; bottom:54px; padding:34px 56px 8px;}
+  .eyebrow{display:inline-flex; align-items:center; gap:11px; font-family:var(--mono);
+    font-size:12px; font-weight:700; letter-spacing:.22em; text-transform:uppercase; color:var(--blue);}
+  .eyebrow::before{content:""; width:22px; height:2px; background:var(--red);}
+  .stitle{font-size:34px; font-weight:800; color:var(--blue-900); line-height:1.05; letter-spacing:-.015em; margin:12px 0 0;}
+  .ssub{font-size:15px; color:var(--ink-soft); line-height:1.5; margin:9px 0 0; max-width:78ch;}
+
+  /* big section numeral (morph anchor) */
+  .secnum{position:absolute; font-family:var(--font); font-weight:900; color:var(--red);
+    letter-spacing:-.04em; line-height:.8;}
+
+  .footbar{position:absolute; left:0; right:0; bottom:0; height:54px;
+    display:flex; align-items:center; padding:0 56px; border-top:1px solid var(--hair);}
+  .footbar .org{font-family:var(--mono); font-size:10.5px; color:#9b948a; letter-spacing:.05em; text-transform:uppercase;}
+  .footbar .pg{margin-left:auto; font-family:var(--mono); font-size:11px; font-weight:700; color:var(--red);}
+
+  /* ---------- COVER ---------- */
+  #s-cover{background:var(--blue-900);}
+  #s-cover .cstripe{position:absolute; top:0; left:0; right:0; height:8px;
+    background:linear-gradient(var(--red),var(--red)) top/100% 4px no-repeat,
+               linear-gradient(var(--cream),var(--cream)) bottom/100% 4px no-repeat;}
+  #s-cover .ctop{position:absolute; top:46px; left:64px; right:64px; display:flex; justify-content:space-between; align-items:flex-start;}
+  #s-cover .ctop img{height:78px;}
+  #s-cover .ctag{text-align:right; border-top:3px solid var(--red); padding-top:8px;}
+  #s-cover .ctag .a{font-family:var(--mono); font-size:13px; font-weight:700; letter-spacing:.2em; color:#fff; text-transform:uppercase;}
+  #s-cover .ctag .b{font-size:11px; color:var(--blue-300); letter-spacing:.04em; margin-top:3px;}
+  #s-cover .cmid{position:absolute; left:64px; bottom:150px;}
+  #s-cover .kick{display:inline-block; font-family:var(--mono); font-size:13px; font-weight:700; letter-spacing:.2em;
+    text-transform:uppercase; color:var(--cream); background:var(--red); padding:7px 16px;}
+  #s-cover .bigcode{font-size:150px; font-weight:900; color:#fff; letter-spacing:-.03em; line-height:.86; margin-top:18px;}
+  #s-cover .bigtitle{font-size:42px; font-weight:800; color:var(--cream); line-height:1.04; letter-spacing:-.01em; margin-top:4px; max-width:20ch;}
+  #s-cover .cmeta{position:absolute; left:64px; right:64px; bottom:54px; display:flex; gap:0; border-top:1px solid rgba(243,235,224,.18);}
+  #s-cover .cmeta .m{flex:1; padding:16px 0 0; border-right:1px solid rgba(243,235,224,.12);}
+  #s-cover .cmeta .m:last-child{border-right:none;}
+  #s-cover .cmeta .k{font-family:var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--blue-300);}
+  #s-cover .cmeta .v{font-size:17px; font-weight:800; color:#fff; margin-top:4px;}
+
+  /* ---------- 12-STAGE TIMELINE (overview) ---------- */
+  .phaserow{display:flex; gap:9px; margin-top:30px;}
+  .phasegrp{position:relative;}
+  .phasegrp .plabel{font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--blue-300); padding:0 2px 8px; display:block; white-space:nowrap;}
+  .phasegrp .pnodes{display:flex; gap:7px; padding-top:6px; border-top:2px solid var(--cream-700);}
+  .node{width:84px;}
+  .node .dot{width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:700; font-size:14px; margin-bottom:9px;
+    border:2px solid var(--blue); color:var(--blue); background:#fff;}
+  .node .nlabel{font-size:12px; font-weight:700; color:var(--ink); line-height:1.2;}
+  .node .ndesc{font-size:10.5px; color:#6a6e7d; line-height:1.3; margin-top:2px;}
+
+  /* compact strip (injected, morph target) */
+  .strip{position:absolute; left:56px; right:56px; bottom:64px; display:flex; align-items:center; gap:0;}
+  .strip .sn{flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; position:relative;}
+  .strip .sn .sd{width:20px; height:20px; border-radius:50%; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:700; font-size:9px; border:1.6px solid var(--blue-300); color:var(--blue-300); background:#fff; z-index:2;}
+  .strip .sn .st{font-family:var(--mono); font-size:8.5px; color:#a39c8e; letter-spacing:.02em;}
+  .strip .sn.done .sd{background:var(--blue); border-color:var(--blue); color:#fff;}
+  .strip .sn.cur .sd{background:var(--red); border-color:var(--red); color:#fff; transform:scale(1.25);}
+  .strip .sn.cur .st{color:var(--red); font-weight:700;}
+  .strip .track{position:absolute; left:0; right:0; top:10px; height:2px; background:var(--cream-700); z-index:1;}
+
+  /* ---------- DATA: STEX MATRIX ---------- */
+  .stex-wrap{display:flex; gap:40px; margin-top:24px; align-items:flex-start;}
+  .stex{border-collapse:separate; border-spacing:0; font-family:var(--font);}
+  .stex th,.stex td{padding:0; text-align:center;}
+  .stex .ch{font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--blue); padding:0 0 14px; width:96px;}
+  .stex .ch.crew{text-align:left; color:var(--ink); width:128px;}
+  .stex .crewcell{text-align:left; padding:0 18px 0 0; vertical-align:middle;}
+  .stex .crewcell .cn{font-family:var(--mono); font-size:24px; font-weight:700; color:var(--blue-900);}
+  .stex .crewcell .cl{font-size:11px; color:#8c8578;}
+  .stex td.cell{padding:7px;}
+  .cellbox{width:74px; height:56px; border-radius:6px; display:grid; place-items:center; margin:0 auto;
+    font-family:var(--mono); font-weight:700; font-size:20px;}
+  .cellbox.on{color:#fff;}
+  .cellbox.on.S{background:var(--red);} .cellbox.on.T{background:var(--blue);}
+  .cellbox.on.E{background:var(--blue-700);} .cellbox.on.X{background:var(--blue-300);}
+  .cellbox.off{background:repeating-linear-gradient(45deg,#fff,#fff 6px,#f0e9dd 6px,#f0e9dd 12px);
+    border:1.5px dashed var(--cream-700); color:#c3baa9;}
+  .stex .countcell{vertical-align:middle; padding-left:16px;}
+  .countbar{display:flex; align-items:flex-end; gap:5px; height:56px;}
+  .countbar i{width:13px; background:var(--red); border-radius:2px 2px 0 0; display:block;}
+  .stex-side{flex:1; padding-top:6px;}
+  .legend{display:flex; flex-direction:column; gap:10px; margin-top:8px;}
+  .legend .li{display:flex; gap:11px; align-items:center; font-size:13px; color:var(--ink);}
+  .legend .li .sw{width:30px; height:22px; border-radius:5px; flex:none; display:grid; place-items:center;
+    font-family:var(--mono); font-weight:700; font-size:11px; color:#fff;}
+  .legend .li b{font-weight:800;}
+  .ruletag{margin-top:20px; border-left:3px solid var(--red); background:var(--cream-200); padding:12px 16px;}
+  .ruletag .t{font-family:var(--mono); font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--red); margin-bottom:5px;}
+  .ruletag p{margin:0; font-size:13px; color:var(--ink); line-height:1.5;}
+
+  /* ---------- ORG CHART ---------- */
+  .org{margin-top:30px; display:flex; flex-direction:column; align-items:center;}
+  .org .jo{background:var(--blue-900); color:#fff; padding:14px 30px; border-radius:6px; text-align:center; min-width:300px;}
+  .org .jo .t{font-size:20px; font-weight:800;}
+  .org .jo .s{font-family:var(--mono); font-size:11px; color:var(--blue-300); letter-spacing:.04em; margin-top:3px;}
+  .org .vbar{width:2px; height:26px; background:var(--blue);}
+  .org .hbar{height:2px; background:var(--blue);}
+  .org .cols{display:flex; gap:24px; margin-top:26px; width:100%; justify-content:center;}
+  .org .group{flex:1; max-width:520px;}
+  .org .ghead{font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:.16em; text-transform:uppercase;
+    color:#fff; background:var(--red); padding:7px; text-align:center; border-radius:5px 5px 0 0;}
+  .org .ghead.log{background:var(--blue-700);}
+  .org .cards{display:flex; gap:12px; padding-top:14px;}
+  .org .tc{flex:1; background:#fff; border:1px solid var(--hair); border-top:3px solid var(--red); border-radius:0 0 5px 5px; padding:14px 12px;}
+  .org .tc.log{border-top-color:var(--blue-700);}
+  .org .tc .code{font-family:var(--mono); font-size:22px; font-weight:700; color:var(--red);}
+  .org .tc.log .code{color:var(--blue-700);}
+  .org .tc .tt{font-size:13px; font-weight:800; color:var(--ink); margin-top:4px; line-height:1.2;}
+  .org .tc .td{font-size:11px; color:#6a6e7d; margin-top:4px; line-height:1.35;}
+
+  /* ---------- TIME BUDGET ---------- */
+  .tline{margin-top:118px; position:relative;}
+  .taxis{position:relative; height:2px; background:var(--cream-700); margin:0 30px;}
+  .ttick{position:absolute; top:-6px; width:2px; height:14px; background:var(--blue-300);}
+  .ttick .lb{position:absolute; top:18px; left:50%; transform:translateX(-50%); font-family:var(--mono); font-size:11px; color:#8c8578; white-space:nowrap;}
+  .tseg{position:absolute; height:46px; top:-58px; border-radius:6px; display:flex; flex-direction:column; justify-content:center; padding:0 16px; color:#fff;}
+  .tseg .sl{font-size:13px; font-weight:800; line-height:1.1;}
+  .tseg .sv{font-family:var(--mono); font-size:11px; opacity:.85; margin-top:2px;}
+  .metrics{display:flex; gap:18px; margin-top:80px;}
+  .metric{flex:1; background:#fff; border:1px solid var(--hair); border-radius:8px; padding:20px 22px; border-top:4px solid var(--red);}
+  .metric .mn{font-family:var(--mono); font-size:44px; font-weight:700; color:var(--blue-900); line-height:.9; letter-spacing:-.02em;}
+  .metric .mn .u{font-size:18px; color:var(--red);}
+  .metric .ml{font-size:13px; color:var(--ink-soft); margin-top:10px; line-height:1.4;}
+
+  /* ---------- PLAN A/B FLOW ---------- */
+  .flow-wrap{display:flex; gap:46px; margin-top:24px; align-items:flex-start;}
+  .flow{display:flex; flex-direction:column; align-items:center; flex:none; width:330px;}
+  .fbox{width:200px; text-align:center; padding:11px; border-radius:6px; font-size:14px; font-weight:800; line-height:1.15;}
+  .fbox.proc{background:var(--blue); color:#fff;}
+  .fbox.dec{background:#fff; border:2px solid var(--blue); color:var(--blue-900);}
+  .fbox.dec .q{display:block; font-family:var(--mono); font-size:10px; color:var(--red); font-weight:700; letter-spacing:.1em; margin-bottom:2px;}
+  .fconn{width:2px; height:18px; background:var(--blue);}
+  .fout{display:flex; flex-direction:column; gap:9px; margin-top:11px; width:100%; align-items:flex-end;}
+  .fedge{display:flex; align-items:center; gap:10px;}
+  .fedge .el{font-family:var(--mono); font-size:11px; font-weight:700; min-width:24px; text-align:right;}
+  .fedge .el.no{color:var(--red);} .fedge .el.si{color:var(--blue);}
+  .fedge .ar{width:24px; height:2px; background:var(--red); position:relative;}
+  .fedge .ar::after{content:""; position:absolute; right:-1px; top:-3.5px; border:4.5px solid transparent; border-left-color:var(--red);}
+  .fplan{min-width:120px; text-align:center; padding:10px; border-radius:6px; font-family:var(--mono); font-weight:700; font-size:15px; color:#fff; letter-spacing:.04em;}
+  .fplan.a{background:var(--red);} .fplan.b{background:var(--red-900);} .fplan.ext{background:var(--blue-900);}
+  .flow-side{flex:1; padding-top:4px;}
+  .plancard{border:1px solid var(--hair); border-radius:8px; background:#fff; padding:18px 20px; margin-bottom:14px;}
+  .plancard .pt{display:flex; align-items:center; gap:11px; margin-bottom:8px;}
+  .plancard .pt .tag{font-family:var(--mono); font-weight:700; font-size:13px; color:#fff; padding:4px 12px; border-radius:5px;}
+  .plancard.a .pt .tag{background:var(--red);} .plancard.b .pt .tag{background:var(--red-900);}
+  .plancard .pt .ph{font-size:15px; font-weight:800; color:var(--blue-900);}
+  .plancard p{margin:0; font-size:13px; color:var(--ink); line-height:1.5;}
+
+  /* ---------- PATER ---------- */
+  .pater{display:flex; gap:14px; margin-top:26px;}
+  .pcard{flex:1; background:#fff; border:1px solid var(--hair); border-radius:8px; overflow:hidden; display:flex; flex-direction:column;}
+  .pcard .ph{display:flex; align-items:center; gap:12px; padding:14px 16px; background:var(--blue-900);}
+  .pcard .ph .lt{font-size:38px; font-weight:900; color:var(--red); line-height:.8; font-family:var(--font);}
+  .pcard .ph .w{font-size:14px; font-weight:800; color:#fff; line-height:1.05;}
+  .pcard .pb{padding:14px 16px; flex:1;}
+  .pcard .pb .d{font-size:12.5px; color:var(--ink); line-height:1.45;}
+  .pcard .pb .ex{font-family:var(--mono); font-size:11px; color:var(--ink-soft); line-height:1.4; margin-top:12px; padding-top:12px; border-top:1px dashed var(--cream-700);}
+  .pcard .pb .ex b{color:var(--red); display:block; font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; margin-bottom:4px;}
+
+  /* ---------- ANGLES ---------- */
+  .angle-wrap{display:flex; gap:50px; margin-top:14px; align-items:center;}
+  .cars{display:flex; gap:30px; flex:none;}
+  .carcard{text-align:center;}
+  .carcard svg{width:200px; height:auto; display:block;}
+  .carcard .cap{font-family:var(--mono); font-size:11px; font-weight:700; color:var(--blue); margin-top:8px; text-transform:uppercase; letter-spacing:.06em;}
+  .angle-side{flex:1;}
+  .akey{display:flex; flex-direction:column; gap:12px;}
+  .akey .ai{display:flex; gap:14px; align-items:baseline;}
+  .akey .ai .deg{font-family:var(--mono); font-weight:700; font-size:26px; color:var(--red); min-width:96px; letter-spacing:-.01em;}
+  .akey .ai .t{font-size:14px; color:var(--ink); line-height:1.4; padding-top:4px;}
+  .akey .ai .t b{color:var(--blue-900); font-weight:800; display:block;}
+
+  /* closing */
+  #s-close{background:var(--blue-900);}
+  #s-close .cl-eye{color:var(--blue-300);}
+  #s-close .cl-eye::before{background:var(--red);}
+  #s-close .cl-title{font-size:36px; font-weight:800; color:#fff; line-height:1.06; letter-spacing:-.01em; max-width:24ch;}
+  #s-close .crit{display:grid; grid-template-columns:1fr 1fr; gap:10px 36px; margin-top:30px; max-width:920px;}
+  #s-close .crit .ci{display:flex; gap:13px; align-items:baseline; font-size:14px; color:var(--cream); line-height:1.4; padding:8px 0; border-bottom:1px solid rgba(243,235,224,.12);}
+  #s-close .crit .ci .n{font-family:var(--mono); font-size:12px; color:var(--red); font-weight:700;}
+  #s-close .cl-foot{position:absolute; left:56px; right:56px; bottom:40px; display:flex; align-items:center; justify-content:space-between;}
+  #s-close .cl-foot img{height:36px;}
+  #s-close .cl-foot .ft{text-align:right; font-size:11px; color:var(--blue-300); line-height:1.5;}
+  #s-close .cl-foot .ft b{color:#fff; display:block; font-size:13px;}
+
+  /* ---------- NAV ---------- */
+  #nav{position:fixed; bottom:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:14px; z-index:50;
+    background:rgba(10,12,18,.82); border:1px solid rgba(255,255,255,.12); border-radius:999px; padding:8px 14px; backdrop-filter:blur(8px);}
+  #nav button{width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,.1); color:#fff; cursor:pointer; font-size:15px; display:grid; place-items:center; transition:background .18s;}
+  #nav button:hover{background:var(--red);}
+  #nav .ct{font-family:var(--mono); font-size:12px; color:#cfcabb; letter-spacing:.05em; min-width:52px; text-align:center;}
+  #progress{position:fixed; top:0; left:0; height:3px; background:var(--red); z-index:60; transition:width .5s var(--ease);}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="stage">
+  <div id="canvas">
+
+    <!-- ============ 1 · COVER ============ -->
+    <section class="slide" id="s-cover" data-screen-label="Portada">
+      <div class="cstripe"></div>
+      <div class="ctop">
+        <img src="assets/logo-cream.png" alt="CBC" data-morph="logo">
+        <div class="ctag">
+          <div class="a">Comandancia</div>
+          <div class="b">Departamento de Operaciones de Rescate</div>
+        </div>
+      </div>
+      <div class="cmid">
+        <span class="kick" data-morph="kick">Procedimiento Operativo</span>
+        <div class="bigcode" data-morph="code">POC-018</div>
+        <div class="bigtitle" data-morph="title">Procedimiento de Rescate Vehicular</div>
+      </div>
+      <div class="cmeta">
+        <div class="m"><div class="k">Versión</div><div class="v">00 · 2025</div></div>
+        <div class="m"><div class="k">Etapas</div><div class="v">12 fases operativas</div></div>
+        <div class="m"><div class="k">Norma base</div><div class="v">NFPA 2500</div></div>
+        <div class="m"><div class="k">Modelo</div><div class="v">STEX · PATER · PAI</div></div>
+      </div>
+    </section>
+
+    <!-- ============ 2 · 12 ETAPAS (overview) ============ -->
+    <section class="slide" id="s-stages" data-screen-label="Las 12 etapas">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">CBC · Comandancia</span></div>
+      <div class="body">
+        <span class="eyebrow">Sección 4.3 · Estructura del procedimiento</span>
+        <h2 class="stitle" data-morph="title">Las 12 etapas del rescate</h2>
+        <p class="ssub">Toda respuesta a un rescate vehicular se ejecuta como una secuencia ordenada de doce fases, agrupadas en cinco bloques operativos que van de la designación de equipos a la retroalimentación final.</p>
+        <div class="phaserow" id="phaserow"></div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">02 / 09</span></div>
+    </section>
+
+    <!-- ============ 3 · STEX ============ -->
+    <section class="slide" id="s-stex" data-screen-label="Modelo STEX">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Etapa 0 · Designación</span></div>
+      <div class="body">
+        <span class="eyebrow">Etapa 0 · Designación de equipos</span>
+        <h2 class="stitle">Modelo STEX — dotación define los equipos</h2>
+        <p class="ssub">El OBAC conforma los equipos según el personal disponible, priorizando de izquierda a derecha. A mayor tripulación, más equipos se activan.</p>
+        <div class="stex-wrap">
+          <table class="stex">
+            <thead><tr>
+              <th class="ch crew">Tripulación</th>
+              <th class="ch">Seguridad</th><th class="ch">Trauma</th><th class="ch">Equipos</th><th class="ch">Extricación</th>
+              <th class="ch">Equipos<br>activos</th>
+            </tr></thead>
+            <tbody id="stexbody"></tbody>
+          </table>
+          <div class="stex-side">
+            <div class="legend">
+              <div class="li"><span class="sw S">S</span><div><b>Estabilización y Seguridad</b> · control de riesgo y estabilización del vehículo</div></div>
+              <div class="li"><span class="sw T">T</span><div><b>Atención Prehospitalaria</b> · soporte vital básico y triage</div></div>
+              <div class="li"><span class="sw E">E</span><div><b>Herramientas y Equipos</b> · logística y zona de material</div></div>
+              <div class="li"><span class="sw X">X</span><div><b>Extricación y Levante</b> · técnicas de liberación</div></div>
+            </div>
+            <div class="ruletag"><div class="t">Regla de priorización</div>
+              <p>El equipo de Seguridad y Estabilización se conforma siempre primero. El resto se agrega a medida que llega más personal a la escena.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">03 / 09</span></div>
+    </section>
+
+    <!-- ============ 4 · ORGANIGRAMA ============ -->
+    <section class="slide" id="s-org" data-screen-label="Estructura operativa">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Sección 4.2 · Estructura</span></div>
+      <div class="body">
+        <span class="eyebrow">Sección 4.2 · Estructura operativa</span>
+        <h2 class="stitle">Mando único, cuatro equipos</h2>
+        <div class="org">
+          <div class="jo"><div class="t">Jefe de Operaciones (J.O.)</div><div class="s">Define las tácticas y entrega las órdenes</div></div>
+          <div class="vbar"></div>
+          <div class="hbar" style="width:62%"></div>
+          <div class="cols">
+            <div class="group">
+              <div class="ghead">Operaciones</div>
+              <div class="cards">
+                <div class="tc"><div class="code">SR</div><div class="tt">Estabilización y Seguridad</div><div class="td">Control del riesgo · ITOC-002</div></div>
+                <div class="tc"><div class="code">TR</div><div class="tt">Atención Prehospitalaria</div><div class="td">Soporte vital · ITOC-003</div></div>
+                <div class="tc"><div class="code">X</div><div class="tt">Extricación y Levante</div><div class="td">Liberación · ITOC-004</div></div>
+              </div>
+            </div>
+            <div class="group" style="max-width:230px">
+              <div class="ghead log">Logística</div>
+              <div class="cards">
+                <div class="tc log"><div class="code">E</div><div class="tt">Herramientas y Equipos</div><div class="td">Zona de material y soporte</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="ssub" style="margin-top:26px">Cada equipo tiene un <b>Líder</b> que reporta obligatoriamente al J.O. al cumplir su función. El alcance de control se mantiene aun ampliando el número de voluntarios.</p>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">04 / 09</span></div>
+    </section>
+
+    <!-- ============ 5 · PRESUPUESTO DE TIEMPO ============ -->
+    <section class="slide" id="s-time" data-screen-label="Presupuesto de tiempo">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Tiempos críticos</span></div>
+      <div class="body">
+        <span class="eyebrow">Etapas 1 – 6 · Ventanas de tiempo</span>
+        <h2 class="stitle">El rescate corre contra el reloj</h2>
+        <div class="tline">
+          <div class="tseg" style="left:30px; width:230px; background:var(--blue);"><div class="sl">Evaluación de la escena</div><div class="sv">máx. 3 min</div></div>
+          <div class="tseg" style="left:268px; width:300px; background:var(--blue-700);"><div class="sl">Estabilización + acceso + PATER</div><div class="sv">en paralelo</div></div>
+          <div class="tseg" style="left:576px; width:200px; background:var(--red);"><div class="sl">Reunión tripartita</div><div class="sv">duración &lt; 2 min</div></div>
+          <div class="taxis">
+            <div class="ttick" style="left:0%"><span class="lb">0 min · arribo</span></div>
+            <div class="ttick" style="left:21%"><span class="lb">3 min</span></div>
+            <div class="ttick" style="left:48%"><span class="lb">~5 min</span></div>
+            <div class="ttick" style="left:65%"><span class="lb">PAI definido</span></div>
+            <div class="ttick" style="left:100%"><span class="lb">Extricación</span></div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="mn">3<span class="u">min</span></div><div class="ml">Tope para la evaluación de la escena y control del riesgo inminente.</div></div>
+          <div class="metric"><div class="mn">&lt;3<span class="u">min</span></div><div class="ml">Plazo ideal desde el arribo hasta convocar la reunión tripartita.</div></div>
+          <div class="metric"><div class="mn">2<span class="u">min</span></div><div class="ml">Duración máxima de la reunión tripartita para fijar el PAI.</div></div>
+          <div class="metric"><div class="mn">30<span class="u">m</span></div><div class="ml">Distancia entre vehículos que obliga a dividir en dos Compañías de Rescate.</div></div>
+        </div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">05 / 09</span></div>
+    </section>
+
+    <!-- ============ 6 · PLAN A / B ============ -->
+    <section class="slide" id="s-plan" data-screen-label="Plan A / Plan B">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Etapa 6 · PAI</span></div>
+      <div class="body">
+        <span class="eyebrow">Etapa 6 · Plan de Acción del Incidente</span>
+        <h2 class="stitle">La estabilidad del paciente decide el plan</h2>
+        <div class="flow-wrap">
+          <div class="flow">
+            <div class="fbox proc">Evaluar al paciente</div>
+            <div class="fconn"></div>
+            <div class="fbox dec"><span class="q">DECISIÓN</span>¿Paciente estable?</div>
+            <div class="fout">
+              <div class="fedge"><span class="el no">NO</span><span class="ar"></span><span class="fplan b">PLAN B</span></div>
+              <div class="fedge"><span class="el si">SÍ</span><span class="ar"></span><span class="fplan a">PLAN A</span></div>
+            </div>
+            <div class="fconn"></div>
+            <div class="fbox proc">Revaluar al paciente</div>
+            <div class="fout">
+              <div class="fedge"><span class="el no">NO</span><span class="ar"></span><span class="fplan ext">Extracción</span></div>
+              <div class="fedge"><span class="el si">SÍ</span><span class="ar"></span><span class="fplan a">PLAN A</span></div>
+            </div>
+          </div>
+          <div class="flow-side">
+            <div class="plancard a"><div class="pt"><span class="tag">PLAN A</span><span class="ph">Óptimo</span></div>
+              <p>Plan general de liberación y extracción que <b>maximiza la seguridad y la calidad de vida</b> del paciente. Es la vía por defecto cuando el paciente está estable.</p></div>
+            <div class="plancard b"><div class="pt"><span class="tag">PLAN B</span><span class="ph">Rápido</span></div>
+              <p>Vía simple de extracción que <b>maximiza la rapidez</b>. Solo se usa en PCR, agravamiento del paciente o situación extrema en la escena.</p></div>
+            <p class="ssub" style="margin-top:4px">Siempre puede preverse un <b>Plan C / D</b> alternativo si los planes definidos fallan.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">06 / 09</span></div>
+    </section>
+
+    <!-- ============ 7 · PATER ============ -->
+    <section class="slide" id="s-pater" data-screen-label="Evaluación PATER">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Etapa 5 · Evaluación primaria</span></div>
+      <div class="body">
+        <span class="eyebrow">Etapa 5 · Informe al Jefe de Operaciones</span>
+        <h2 class="stitle">PATER — el informe que estructura el rescate</h2>
+        <div class="pater" id="paterrow"></div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">07 / 09</span></div>
+    </section>
+
+    <!-- ============ 8 · ÁNGULOS ============ -->
+    <section class="slide" id="s-angle" data-screen-label="Vías de extracción">
+      <div class="topbar"><div class="stripe"></div>
+        <span class="code" data-morph="code">POC-018</span><div class="div"></div>
+        <span class="doc">Rescate Vehicular</span><span class="branch">Etapa 8 · Extracción</span></div>
+      <div class="body">
+        <span class="eyebrow">Etapa 8 · Extracción del paciente</span>
+        <h2 class="stitle">Vías de extracción según el ángulo de giro</h2>
+        <div class="angle-wrap">
+          <div class="cars">
+            <div class="carcard">
+              <svg viewBox="0 0 240 300" role="img" aria-label="Vías de extracción ocupante delantero">
+                <defs><marker id="arr1" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#D11C21"/></marker></defs>
+                <text x="120" y="16" text-anchor="middle" font-size="9" font-weight="800" fill="#8c8578" letter-spacing="1.5">FRENTE</text>
+                <g fill="#2c3447"><rect x="58" y="60" width="12" height="34" rx="5"/><rect x="58" y="186" width="12" height="34" rx="5"/><rect x="170" y="60" width="12" height="34" rx="5"/><rect x="170" y="186" width="12" height="34" rx="5"/></g>
+                <rect x="72" y="34" width="96" height="232" rx="26" fill="#fff" stroke="#1F3D80" stroke-width="2.5"/>
+                <path d="M86,74 Q120,62 154,74" fill="none" stroke="#1F3D80" stroke-width="1.5" opacity=".5"/>
+                <g fill="#CDD3E6" stroke="#1F3D80" stroke-width="1"><rect x="86" y="92" width="28" height="30" rx="4"/><rect x="126" y="92" width="28" height="30" rx="4"/><rect x="86" y="150" width="28" height="30" rx="4"/><rect x="126" y="150" width="28" height="30" rx="4"/></g>
+                <text x="120" y="290" text-anchor="middle" font-size="9" font-weight="800" fill="#8c8578" letter-spacing="1.5">MALETERO</text>
+                <g stroke="#D11C21" stroke-width="1.8" marker-end="url(#arr1)" fill="none">
+                  <line x1="120" y1="120" x2="120" y2="256"/><line x1="120" y1="120" x2="78" y2="120"/>
+                  <line x1="120" y1="120" x2="162" y2="120"/><line x1="120" y1="120" x2="88" y2="248"/>
+                  <line x1="120" y1="120" x2="204" y2="206"/>
+                </g>
+                <circle cx="120" cy="120" r="7" fill="#D11C21" stroke="#F3EBE0" stroke-width="2.5"/>
+                <g font-size="10" font-weight="900" fill="#0E1F46" font-family="JetBrains Mono, monospace">
+                  <text x="120" y="274" text-anchor="middle">0°</text><text x="44" y="116" text-anchor="end">90°</text>
+                  <text x="196" y="116" text-anchor="start">90°</text><text x="66" y="264" text-anchor="end">15°</text>
+                  <text x="214" y="216" text-anchor="start">45°</text>
+                </g>
+              </svg>
+              <div class="cap">Ocupante delantero</div>
+            </div>
+            <div class="carcard">
+              <svg viewBox="0 0 240 300" role="img" aria-label="Vías de extracción ocupante posterior">
+                <defs><marker id="arr2" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#D11C21"/></marker></defs>
+                <text x="120" y="16" text-anchor="middle" font-size="9" font-weight="800" fill="#8c8578" letter-spacing="1.5">FRENTE</text>
+                <g fill="#2c3447"><rect x="58" y="60" width="12" height="34" rx="5"/><rect x="58" y="186" width="12" height="34" rx="5"/><rect x="170" y="60" width="12" height="34" rx="5"/><rect x="170" y="186" width="12" height="34" rx="5"/></g>
+                <rect x="72" y="34" width="96" height="232" rx="26" fill="#fff" stroke="#1F3D80" stroke-width="2.5"/>
+                <path d="M86,74 Q120,62 154,74" fill="none" stroke="#1F3D80" stroke-width="1.5" opacity=".5"/>
+                <g fill="#CDD3E6" stroke="#1F3D80" stroke-width="1"><rect x="86" y="92" width="28" height="30" rx="4"/><rect x="126" y="92" width="28" height="30" rx="4"/><rect x="86" y="150" width="28" height="30" rx="4"/><rect x="126" y="150" width="28" height="30" rx="4"/></g>
+                <text x="120" y="290" text-anchor="middle" font-size="9" font-weight="800" fill="#8c8578" letter-spacing="1.5">MALETERO</text>
+                <g stroke="#D11C21" stroke-width="1.8" marker-end="url(#arr2)" fill="none">
+                  <line x1="124" y1="166" x2="124" y2="256"/><line x1="124" y1="166" x2="78" y2="166"/><line x1="124" y1="166" x2="162" y2="166"/>
+                </g>
+                <circle cx="124" cy="166" r="7" fill="#D11C21" stroke="#F3EBE0" stroke-width="2.5"/>
+                <g font-size="10" font-weight="900" fill="#0E1F46" font-family="JetBrains Mono, monospace">
+                  <text x="124" y="274" text-anchor="middle">0°</text><text x="44" y="162" text-anchor="end">90°</text><text x="196" y="162" text-anchor="start">90°</text>
+                </g>
+              </svg>
+              <div class="cap">Ocupante posterior</div>
+            </div>
+          </div>
+          <div class="angle-side">
+            <div class="akey">
+              <div class="ai"><span class="deg">0°</span><div class="t"><b>Salida recta</b>Extracción por la luneta / maletero, alineada al eje del vehículo.</div></div>
+              <div class="ai"><span class="deg">15° / 45°</span><div class="t"><b>Salida diagonal posterior</b>Giro intermedio hacia el costado trasero del habitáculo.</div></div>
+              <div class="ai"><span class="deg">90°</span><div class="t"><b>Salida lateral</b>Extracción por la puerta, perpendicular al eje del vehículo.</div></div>
+            </div>
+            <div class="ruletag" style="margin-top:24px"><div class="t">Referencia</div>
+              <p>La vía de extracción se nombra según el ángulo de giro necesario respecto del eje del maletero (0°), liderada por el Líder de Atención Prehospitalaria.</p></div>
+          </div>
+        </div>
+      </div>
+      <div class="footbar"><span class="org">Cuerpo de Bomberos de Concepción · Comandancia</span><span class="pg">08 / 09</span></div>
+    </section>
+
+    <!-- ============ 9 · CIERRE ============ -->
+    <section class="slide" id="s-close" data-screen-label="Retroalimentación">
+      <div class="cstripe" style="position:absolute;top:0;left:0;right:0;height:8px;background:linear-gradient(var(--red),var(--red)) top/100% 4px no-repeat,linear-gradient(var(--cream),var(--cream)) bottom/100% 4px no-repeat;"></div>
+      <div class="body" style="top:40px">
+        <span class="eyebrow cl-eye">Etapa 11 · Retroalimentación</span>
+        <h2 class="cl-title" style="margin-top:14px">Todo rescate cierra con análisis del trabajo efectuado</h2>
+        <div class="crit">
+          <div class="ci"><span class="n">01</span><span>Definición de Plan A (óptimo) y Plan B (rápido)</span></div>
+          <div class="ci"><span class="n">02</span><span>Tiempo general y tiempo particular de cada etapa</span></div>
+          <div class="ci"><span class="n">03</span><span>Comunicación entre C.I., J.O. y líderes (STEX)</span></div>
+          <div class="ci"><span class="n">04</span><span>Cumplimiento de objetivos de control del riesgo</span></div>
+          <div class="ci"><span class="n">05</span><span>Asertividad del PATER y acciones de trauma</span></div>
+          <div class="ci"><span class="n">06</span><span>Desarrollo de técnicas de extricación y extracción</span></div>
+          <div class="ci"><span class="n">07</span><span>Coordinación con personal de salud y Carabineros</span></div>
+          <div class="ci"><span class="n">08</span><span>Desviaciones generales identificadas (por mejorar)</span></div>
+        </div>
+      </div>
+      <div class="cl-foot">
+        <img src="assets/logo-cream.png" alt="CBC" data-morph="logo">
+        <div class="ft"><b>Cuerpo de Bomberos de Concepción</b>POC-018 · v00 · 2025 · Comandancia<br>Orompello N°136 · Fundado en 1883</div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<nav id="nav">
+  <button id="prev" aria-label="Anterior">‹</button>
+  <span class="ct" id="counter">01 / 09</span>
+  <button id="next" aria-label="Siguiente">›</button>
+</nav>
+
+<script>
+(function(){
+  /* ---------- DATA ---------- */
+  var STAGES = [
+    {n:'0', l:'Designación', d:'Equipos STEX', ph:0},
+    {n:'1', l:'Evaluación', d:'Escena y riesgo', ph:1},
+    {n:'2', l:'Confirmación', d:'Reasignación', ph:2},
+    {n:'3', l:'Estabilización', d:'Del vehículo', ph:2},
+    {n:'4', l:'Acceso', d:'Al paciente', ph:2},
+    {n:'5', l:'ABC · PATER', d:'Evaluación 1ª', ph:3},
+    {n:'6', l:'Tripartita', d:'Plan PAI', ph:3},
+    {n:'7', l:'Extricación', d:'Liberación', ph:4},
+    {n:'8', l:'Extracción', d:'Hacia el ACV', ph:4},
+    {n:'9', l:'Transporte', d:'Preparación', ph:5},
+    {n:'10', l:'Tráfico', d:'Restitución', ph:5},
+    {n:'11', l:'Retroalim.', d:'Análisis', ph:5}
+  ];
+  var PHASES = [
+    {name:'Preparación', range:[0,0]},
+    {name:'Evaluación', range:[1,1]},
+    {name:'Preparación operativa', range:[2,4]},
+    {name:'Planificación', range:[5,6]},
+    {name:'Ejecución', range:[7,8]},
+    {name:'Cierre', range:[9,11]}
+  ];
+  // build the big timeline grouped by phase
+  (function(){
+    var row = document.getElementById('phaserow');
+    var groups = [
+      {name:'Preparación', items:[0]},
+      {name:'Evaluación', items:[1]},
+      {name:'Prep. operativa', items:[2,3,4]},
+      {name:'Planificación', items:[5,6]},
+      {name:'Ejecución', items:[7,8]},
+      {name:'Cierre', items:[9,10,11]}
+    ];
+    groups.forEach(function(g){
+      var grp = document.createElement('div'); grp.className='phasegrp';
+      var lab = document.createElement('span'); lab.className='plabel'; lab.textContent=g.name; grp.appendChild(lab);
+      var nodes = document.createElement('div'); nodes.className='pnodes';
+      g.items.forEach(function(i){
+        var s = STAGES[i];
+        var node = document.createElement('div'); node.className='node'; node.setAttribute('data-morph','stg-'+i);
+        node.innerHTML = '<div class="dot">'+s.n+'</div><div class="nlabel">'+s.l+'</div><div class="ndesc">'+s.d+'</div>';
+        nodes.appendChild(node);
+      });
+      grp.appendChild(nodes); row.appendChild(grp);
+    });
+  })();
+
+  /* ---------- STEX matrix ---------- */
+  (function(){
+    var rows = [
+      {crew:'8 + 1', cells:[1,1,1,1]},
+      {crew:'6 + 1', cells:[1,1,1,0]},
+      {crew:'4 + 1', cells:[1,1,0,0]},
+      {crew:'2 + 1', cells:[1,0,0,0]}
+    ];
+    var letters=['S','T','E','X'];
+    var tb = document.getElementById('stexbody');
+    rows.forEach(function(r){
+      var tr=document.createElement('tr');
+      var count = r.cells.reduce(function(a,b){return a+b;},0);
+      var td0=document.createElement('td'); td0.className='crewcell';
+      td0.innerHTML='<div class="cn">'+r.crew+'</div><div class="cl">operadores + OBAC</div>'; tr.appendChild(td0);
+      r.cells.forEach(function(on,i){
+        var td=document.createElement('td'); td.className='cell';
+        td.innerHTML='<div class="cellbox '+(on?'on '+letters[i]:'off')+'">'+letters[i]+'</div>'; tr.appendChild(td);
+      });
+      var tdc=document.createElement('td'); tdc.className='countcell';
+      var bars=''; for(var k=0;k<count;k++){ bars+='<i style="height:'+(18+k*12)+'px"></i>'; }
+      tdc.innerHTML='<div class="countbar">'+bars+'</div>'; tr.appendChild(tdc);
+      tb.appendChild(tr);
+    });
+  })();
+
+  /* ---------- PATER ---------- */
+  (function(){
+    var P=[
+      {l:'P',w:'Paciente',d:'Evaluación primaria del paciente mediante la mnemotecnia XABCDE.',ex:'Consciente, ventila con dificultad, dolor cervical y sangrado frontal contenido.'},
+      {l:'A',w:'Atrapamiento',d:'Nivel y tipo de atrapamiento del o los pacientes.',ex:'Atrapamiento pélvico-femoral por panel frontal.'},
+      {l:'T',w:'Técnica',d:'Técnica de extricación requerida para la liberación óptima.',ex:'Desplazamiento de panel frontal.'},
+      {l:'E',w:'Extracción',d:'Vía y método de extracción del paciente.',ex:'Extracción en 0° por luneta.'},
+      {l:'R',w:'Recursos',d:'Recursos a utilizar durante la extricación.',ex:'Tabla larga, collar cervical, oxígeno.'}
+    ];
+    var row=document.getElementById('paterrow');
+    P.forEach(function(p){
+      var c=document.createElement('div'); c.className='pcard';
+      c.innerHTML='<div class="ph"><span class="lt">'+p.l+'</span><span class="w">'+p.w+'</span></div>'+
+        '<div class="pb"><div class="d">'+p.d+'</div><div class="ex"><b>Ejemplo</b>'+p.ex+'</div></div>';
+      row.appendChild(c);
+    });
+  })();
+
+  /* ============ MORPH DECK ENGINE ============ */
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var N = slides.length;
+  var cur = 0, busy = false;
+  var DUR = 620, EASE = 'cubic-bezier(.22,1,.36,1)';
+
+  function rects(slide){
+    var map = {};
+    slide.querySelectorAll('[data-morph]').forEach(function(el){
+      map[el.getAttribute('data-morph')] = {el:el, r:el.getBoundingClientRect()};
+    });
+    return map;
+  }
+
+  function go(target){
+    if(busy || target<0 || target>=N || target===cur) return;
+    busy = true;
+    var from = slides[cur], to = slides[target];
+    var fwd = target>cur;
+
+    // measure FROM before showing TO
+    var fromMap = rects(from);
+    // show TO (measure)
+    to.classList.add('morphing');
+    to.style.opacity = '1';
+    var toMap = rects(to);
+
+    // FROM stays visible but fades; matched FROM elements hide so TO copies carry the motion
+    from.classList.add('morphing');
+
+    var animating = [];
+    Object.keys(toMap).forEach(function(id){
+      var t = toMap[id];
+      if(fromMap[id]){
+        var f = fromMap[id].r, l = t.r;
+        if(l.width===0||l.height===0) return;
+        var dx = f.left - l.left, dy = f.top - l.top;
+        var sx = f.width/l.width, sy = f.height/l.height;
+        // hide the from copy
+        fromMap[id].el.style.visibility = 'hidden';
+        t.el.style.transformOrigin = 'top left';
+        t.el.style.transition = 'none';
+        t.el.style.transform = 'translate('+dx+'px,'+dy+'px) scale('+sx+','+sy+')';
+        t.el.style.zIndex = '5';
+        animating.push(t.el);
+      } else {
+        // new element: fade + rise
+        t.el.style.transition = 'none';
+        t.el.style.opacity = '0';
+        t.el.style.transform = 'translateY('+(fwd?16:-16)+'px)';
+        animating.push(t.el);
+      }
+    });
+
+    // force reflow then animate to rest
+    void to.offsetWidth;
+    requestAnimationFrame(function(){
+      animating.forEach(function(el){
+        el.style.transition = 'transform '+DUR+'ms '+EASE+', opacity '+(DUR*0.7)+'ms ease';
+        el.style.transform = '';
+        el.style.opacity = '';
+      });
+      // crossfade slide backgrounds/content
+      from.style.transition = 'opacity '+(DUR*0.55)+'ms ease';
+      from.style.opacity = '0';
+    });
+
+    setTimeout(function(){
+      // finalize
+      from.classList.remove('active','morphing');
+      from.style.opacity = '';
+      from.style.transition = '';
+      Object.keys(fromMap).forEach(function(id){ fromMap[id].el.style.visibility=''; });
+      to.classList.remove('morphing');
+      to.classList.add('active');
+      animating.forEach(function(el){ el.style.transition=''; el.style.transformOrigin=''; el.style.zIndex=''; });
+      cur = target;
+      updateChrome();
+      busy = false;
+    }, DUR+40);
+  }
+
+  function updateChrome(){
+    var c = String(cur+1).padStart(2,'0');
+    document.getElementById('counter').textContent = c+' / '+String(N).padStart(2,'0');
+    document.getElementById('progress').style.width = ((cur)/(N-1)*100)+'%';
+  }
+
+  // init
+  slides[0].classList.add('active');
+  updateChrome();
+
+  document.getElementById('next').addEventListener('click', function(){ go(cur+1); });
+  document.getElementById('prev').addEventListener('click', function(){ go(cur-1); });
+  window.addEventListener('keydown', function(e){
+    if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){ e.preventDefault(); go(cur+1); }
+    else if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); go(cur-1); }
+    else if(e.key==='Home'){ go(0); } else if(e.key==='End'){ go(N-1); }
+  });
+  // wheel / swipe (debounced)
+  var wlock=false;
+  window.addEventListener('wheel', function(e){
+    if(wlock||Math.abs(e.deltaY)<24) return; wlock=true;
+    go(cur + (e.deltaY>0?1:-1));
+    setTimeout(function(){wlock=false;}, DUR+80);
+  }, {passive:true});
+
+  /* ---------- SCALING ---------- */
+  function scale(){
+    var pad = 40;
+    var sx = (window.innerWidth-pad)/1280, sy=(window.innerHeight-pad)/720;
+    var s = Math.min(sx,sy);
+    document.getElementById('canvas').style.transform = 'scale('+s+')';
+  }
+  window.addEventListener('resize', scale); scale();
+})();
+</script>
+</body>
+</html>
